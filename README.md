@@ -68,20 +68,20 @@ region-agnostic.
 
 ## Features
 
-- 🛰️ **Automated imagery ingestion** — SentinelHub integration with cloud-cover filtering and
+- **Automated imagery ingestion** — SentinelHub integration with cloud-cover filtering and
   least-cloudy scene selection.
-- 🧠 **Deep-learning road extraction** — DeepLabV3 segmentation with an OpenStreetMap-mask fallback.
-- 🛣️ **Condition classification** — EfficientNet-B0 (with a K-Means baseline) labels roads
+- **Deep-learning road extraction** — DeepLabV3 segmentation with an OpenStreetMap-mask fallback.
+- **Condition classification** — EfficientNet-B0 (with a K-Means baseline) labels roads
   *Good / Damaged / Unpaved*.
-- 🕸️ **Connectivity analysis** — NetworkX graph construction, centrality and connected-component
+- **Connectivity analysis** — NetworkX graph construction, centrality and connected-component
   metrics over the extracted network.
-- 🗺️ **Interactive dashboard** — React + Leaflet map with GeoJSON overlays, projects, processing
+- **Interactive dashboard** — React + Leaflet map with GeoJSON overlays, projects, processing
   jobs and reports.
-- ⚡ **Real-time progress** — Celery background jobs stream live status to the UI over WebSockets.
-- 📄 **GIS-ready exports** — GeoTIFF masks, shapefiles, GraphML topology, CSVs and a PDF report.
-- 🔐 **Auth & multi-tenancy** — Supabase Auth (email + Google OAuth), admin approval flow and
+- **Real-time progress** — Celery background jobs stream live status to the UI over WebSockets.
+- **GIS-ready exports** — GeoTIFF masks, shapefiles, GraphML topology, CSVs and a PDF report.
+- **Auth & multi-tenancy** — Supabase Auth (email + Google OAuth), admin approval flow and
   Postgres Row-Level Security.
-- 🐳 **One-command Docker setup** — the whole stack (and all native GDAL dependencies) runs in
+- **One-command Docker setup** — the whole stack (and all native GDAL dependencies) runs in
   containers.
 
 ---
