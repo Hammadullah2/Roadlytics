@@ -1,64 +1,210 @@
-# Roadlytics — Road Quality Assessment Platform
+<div align="center">
 
-An end-to-end road quality assessment system. Satellite imagery is fetched, segmented, and classified by a Python inference server; results are stored in Supabase and surfaced through a React dashboard backed by a Go API.
+# 🛰️ Roadlytics
+
+### AI-driven road quality & connectivity assessment from satellite imagery
+
+Roadlytics fetches Sentinel-2 satellite imagery, segments the road network, classifies road
+condition, analyses connectivity, and surfaces everything on a live interactive map — so remote
+and rural road infrastructure can be assessed without a ground survey.
+
+<br>
+
+![Go](https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-Celery-009688?logo=fastapi&logoColor=white)
+![PyTorch](https://img.shields.io/badge/PyTorch-DeepLabV3-EE4C2C?logo=pytorch&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ECF8E?logo=supabase&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![Status](https://img.shields.io/badge/status-Final%20Year%20Project-blueviolet)
+
+<em>Final Year Project · School of Mathematics & Computer Science, IBA Karachi</em>
+
+</div>
 
 ---
 
-## Architecture Overview
+## Table of contents
 
-```text
-React Frontend (Vite)
-       │  REST + WebSocket
-       ▼
-Go Backend (chi router)  ──→  Supabase (PostgreSQL + Auth + Storage)
-       │  internal HTTP
-       ▼
-FastAPI Inference Server
-       │  Celery task queue
-       ▼
-Redis  +  road_pipeline package
-           (DeepLabV3 segmentation · EfficientNet / K-Means classification)
-```
+- [Overview](#overview)
+- [Features](#features)
+- [How it works](#how-it-works)
+- [Architecture](#architecture)
+- [Tech stack](#tech-stack)
+- [Repository structure](#repository-structure)
+- [Getting started](#getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Quick start with Docker](#quick-start-with-docker)
+  - [Full setup](#full-setup)
+  - [Running locally without Docker](#running-locally-without-docker)
+- [The ML pipeline, standalone](#the-ml-pipeline-standalone)
+- [Documentation](#documentation)
+- [Team](#team)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
+
+---
+
+## Overview
+
+Rural and remote road networks are costly and slow to survey on the ground, which leaves planners
+without the data they need to prioritise maintenance and investment. **Roadlytics** closes that gap
+by turning freely available satellite imagery into actionable road-condition and connectivity data.
+
+Given an area of interest, the platform:
+
+1. **Fetches** the least-cloudy recent Sentinel-2 scene for the region.
+2. **Segments** the road network from the imagery with a deep-learning model.
+3. **Classifies** each road segment as *Good*, *Damaged* or *Unpaved*.
+4. **Analyses** connectivity as a graph (centrality, connected components, reachability).
+5. **Reports** results as an interactive map, downloadable GIS layers and a PDF.
+
+It was built as a Final Year Project with a focus on **rural Sindh, Pakistan**, but the pipeline is
+region-agnostic.
+
+---
+
+## Features
+
+- 🛰️ **Automated imagery ingestion** — SentinelHub integration with cloud-cover filtering and
+  least-cloudy scene selection.
+- 🧠 **Deep-learning road extraction** — DeepLabV3 segmentation with an OpenStreetMap-mask fallback.
+- 🛣️ **Condition classification** — EfficientNet-B0 (with a K-Means baseline) labels roads
+  *Good / Damaged / Unpaved*.
+- 🕸️ **Connectivity analysis** — NetworkX graph construction, centrality and connected-component
+  metrics over the extracted network.
+- 🗺️ **Interactive dashboard** — React + Leaflet map with GeoJSON overlays, projects, processing
+  jobs and reports.
+- ⚡ **Real-time progress** — Celery background jobs stream live status to the UI over WebSockets.
+- 📄 **GIS-ready exports** — GeoTIFF masks, shapefiles, GraphML topology, CSVs and a PDF report.
+- 🔐 **Auth & multi-tenancy** — Supabase Auth (email + Google OAuth), admin approval flow and
+  Postgres Row-Level Security.
+- 🐳 **One-command Docker setup** — the whole stack (and all native GDAL dependencies) runs in
+  containers.
+
+---
+
+## How it works
+
+The ML pipeline runs in six stages:
+
+| Stage | Name | What happens |
+|:---:|---|---|
+| **P1–P2** | Preprocess | Validate, reproject to EPSG:32642, cloud-mask and normalise imagery |
+| **P3** | Segment | Road-pixel segmentation (DeepLabV3), sliding-window inference |
+| **P4** | Classify | Per-segment condition classification (EfficientNet-B0 / K-Means) |
+| **P5** | Graph | Build a road graph, compute centrality & connected components |
+| **P6** | Report | Generate thematic maps, a PDF report and shapefile exports |
+
+See [`docs/ml-pipeline/ML_PIPELINE_REFERENCE.md`](docs/ml-pipeline/ML_PIPELINE_REFERENCE.md) and
+[`docs/inference-server.md`](docs/inference-server.md) for the full reference.
+
+---
+
+## Architecture
+
+<div align="center">
+
+![Roadlytics architecture](docs/assets/architecture.svg)
+
+</div>
+
+A React dashboard talks to a Go API over REST + WebSocket. The Go backend orchestrates inference
+jobs via goroutines and persists everything to Supabase. The Python inference server pulls imagery
+from SentinelHub, runs the `road_pipeline` ML stages on Celery workers, and writes results back to
+Supabase for the UI to render.
 
 | Service | Tech | Default port |
-|---|---|---|
-| Frontend | React 18 · Vite 5 · TypeScript | 5173 |
+|---|---|:---:|
+| Frontend | React 18 · Vite 5 · TypeScript · Leaflet | 5173 |
 | Backend | Go 1.25 · chi · gorilla/websocket | 8080 |
 | Inference server | FastAPI · Celery · Python 3.10 | 8000 |
 | Task broker | Redis 7 | 6379 |
 | Database | Supabase (managed PostgreSQL) | — |
 
+Deeper dives live in [`docs/architecture/`](docs/architecture).
+
 ---
 
-## Prerequisites
+## Tech stack
 
-| Tool | Minimum version | Notes |
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 18, Vite 5, TypeScript, Tailwind CSS, Leaflet / React-Leaflet, Zustand, React Router |
+| **Backend** | Go 1.25, chi router, gorilla/websocket, JWT auth |
+| **Inference** | Python 3.10, FastAPI, Celery, Redis, Uvicorn |
+| **Machine learning** | PyTorch, DeepLabV3 (segmentation), EfficientNet-B0 (classification), NetworkX |
+| **Geospatial** | Rasterio, GeoPandas, Shapely, Pyproj, GDAL |
+| **Data & auth** | Supabase (PostgreSQL, Auth, Storage, Row-Level Security) |
+| **Imagery** | SentinelHub (Sentinel-2 L2A), OpenStreetMap |
+| **Infrastructure** | Docker, Docker Compose |
+
+---
+
+## Repository structure
+
+```
+Roadlytics/
+├── backend/                  Go API — chi router, Supabase, WebSocket, goroutine orchestrator
+├── frontend/                 React 18 + Vite 5 + TypeScript dashboard (Leaflet map)
+├── inference_server_project/ FastAPI + Celery inference server (P1–P6 pipeline)
+├── road_pipeline/            Python ML pipeline package
+│   ├── segmentation/         DeepLabV3 (deeplab) + OSM mask (osm)
+│   ├── classification/       EfficientNet (efficientnet) + K-Means (kmeans)
+│   └── postprocess/          Raster → vector → QGIS shapefiles
+├── database/schemas/         SQL migrations 001–007 (schema, RLS, storage, auth, realtime)
+├── notebooks/                Google Colab training & inference scripts
+├── scripts/                  Helper scripts
+├── docs/                     Architecture, API, ML and deployment docs
+├── docker-compose.yml
+├── .env.example
+└── README.md
+```
+
+> `weights/` (model files) and `data/` (imagery) are not tracked in git — see
+> [Full setup](#full-setup).
+
+---
+
+## Getting started
+
+### Prerequisites
+
+| Tool | Minimum version | Needed for |
 |---|---|---|
-| Git | any | — |
-| Docker Desktop | 24+ | includes Docker Compose v2 |
-| Go | 1.25 | only needed for local non-Docker dev |
-| Node.js | 20 | only needed for local non-Docker dev |
-| Python | 3.10 | only needed for local non-Docker dev |
-| Supabase account | — | free tier works |
+| Git | any | cloning |
+| Docker Desktop | 24+ | the recommended path (includes Compose v2) |
+| Go | 1.25 | local non-Docker dev only |
+| Node.js | 20 | local non-Docker dev only |
+| Python | 3.10 | local non-Docker dev only |
+| Supabase account | — | database & auth (free tier works) |
 
----
+### Quick start with Docker
 
-## 1 — Clone the repository
+Frontend + backend only, no ML inference — the fastest way to see the app:
 
 ```bash
 git clone https://github.com/Hammadullah2/Roadlytics.git
 cd Roadlytics
+cp .env.example .env     # fill in your Supabase values (see Full setup)
+docker compose up --build
 ```
 
----
+- Frontend → <http://localhost:5173>
+- Backend health → <http://localhost:8080/api/v1/health>
 
-## 2 — Obtain model weights
+No `weights/` folder or SentinelHub credentials are needed for this mode. For the full ML stack, see
+below.
 
-The model weight files are too large for GitHub. Email to request them:
+### Full setup
 
-**hammad23bh@gmail.com**
+<details>
+<summary><strong>1 · Obtain model weights</strong></summary>
 
-Once you receive the files, place them here:
+Model weight files are too large for GitHub. Request them by email:
+**hammad23bh@gmail.com**, then place them here:
 
 ```
 Roadlytics/
@@ -69,328 +215,194 @@ Roadlytics/
 
 The inference server will not start without these files.
 
----
+</details>
 
-## 3 — Set up Supabase
+<details>
+<summary><strong>2 · Set up Supabase</strong></summary>
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Go to **SQL Editor** and run the migration files **in order**:
-   - `database/schemas/001_initial_schema.sql`
-   - `database/schemas/002_supabase_setup.sql`
-   - `database/schemas/003_rls_policies.sql`
-   - `database/schemas/004_storage_policies.sql`
-   - `database/schemas/005_auth_triggers.sql`
-   - `database/schemas/006_realtime.sql`
-   - `database/schemas/007_admin_settings.sql`
-3. Go to **Storage** and create three buckets (all private):
-   - `geojson-uploads`
-   - `satellite-images`
-   - `reports`
+2. In **SQL Editor**, run the migrations in order:
+   `001_initial_schema.sql` → `002_supabase_setup.sql` → `003_rls_policies.sql` →
+   `004_storage_policies.sql` → `005_auth_triggers.sql` → `006_realtime.sql` →
+   `007_admin_settings.sql` (all under `database/schemas/`).
+3. In **Storage**, create three **private** buckets: `geojson-uploads`, `satellite-images`,
+   `reports`.
 
----
+</details>
 
-## 4 — Configure environment variables
+<details>
+<summary><strong>3 · Configure environment variables</strong></summary>
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and fill in every value. The table below explains each one.
+Fill in every value in `.env`:
 
-### Supabase values (from Dashboard → Settings → API / Database)
+**Supabase** (Dashboard → Settings → API / Database)
 
 | Variable | Where to find it |
 |---|---|
-| `DATABASE_URL` | Settings → Database → Connection string (Transaction mode) |
-| `SUPABASE_URL` | Settings → API → Project URL |
-| `SUPABASE_ANON_KEY` | Settings → API → anon / public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Settings → API → service_role key |
-| `SUPABASE_JWT_SECRET` | Settings → API → JWT Secret |
+| `DATABASE_URL` | Database → Connection string (Transaction mode) |
+| `SUPABASE_URL` | API → Project URL |
+| `SUPABASE_ANON_KEY` | API → anon / public key |
+| `SUPABASE_SERVICE_ROLE_KEY` | API → service_role key |
+| `SUPABASE_JWT_SECRET` | API → JWT Secret |
 
-### Backend
+**Backend**
 
 | Variable | Value |
 |---|---|
 | `PORT` / `SERVER_PORT` | `8080` |
 | `SERVER_ENV` | `development` or `production` |
 | `FRONTEND_URL` | `http://localhost:5173` (local) or your domain |
-| `INTERNAL_SECRET` | Run `python -c "import secrets; print(secrets.token_hex(32))"` and paste output |
+| `INTERNAL_SECRET` | output of `python -c "import secrets; print(secrets.token_hex(32))"` |
 
-### Frontend (embedded at build time)
+**Frontend** (embedded at build time)
 
 | Variable | Value |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Same as `SUPABASE_URL` |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Same as `SUPABASE_ANON_KEY` |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8080/api/v1` (local) or `https://yourdomain.com/api/v1` |
-| `NEXT_PUBLIC_WS_URL` | `ws://localhost:8080/ws` (local) or `wss://yourdomain.com/ws` |
+| `NEXT_PUBLIC_SUPABASE_URL` | same as `SUPABASE_URL` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | same as `SUPABASE_ANON_KEY` |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8080/api/v1` (local) or your domain |
+| `NEXT_PUBLIC_WS_URL` | `ws://localhost:8080/ws` (local) or `wss://…` |
 | `NEXT_PUBLIC_MAP_TILE_URL` | `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png` |
 
-### Inference server (optional — only needed with `--profile inference`)
+**Inference server** (only with `--profile inference`)
 
 | Variable | Value |
 |---|---|
 | `INFERENCE_SERVER_URL` | `http://inference:8000` |
 | `INFERENCE_DEVICE` | `cpu` or `cuda` |
-| `SH_CLIENT_ID` | SentinelHub OAuth client ID |
-| `SH_CLIENT_SECRET` | SentinelHub OAuth client secret |
-| `SH_INSTANCE_ID` | SentinelHub instance ID |
-| `PLANET_API_KEY` | Planet Labs API key (optional fallback) |
+| `SH_CLIENT_ID` / `SH_CLIENT_SECRET` / `SH_INSTANCE_ID` | SentinelHub OAuth client ([dashboard](https://apps.sentinel-hub.com/dashboard)) |
+| `PLANET_API_KEY` | Planet Labs key (optional fallback) |
 
-SentinelHub credentials: [apps.sentinel-hub.com/dashboard](https://apps.sentinel-hub.com/dashboard) → OAuth clients.
+</details>
 
----
+<details>
+<summary><strong>4 · Run the full ML stack</strong></summary>
 
-## 5 — Run with Docker (recommended)
-
-Docker handles all dependencies — Go, Node, Python, GDAL — inside containers.
-
-### Option A: Frontend + Backend only (no ML inference)
-
-```bash
-docker compose up --build
-```
-
-- Frontend: [http://localhost:5173](http://localhost:5173)
-- Backend API: [http://localhost:8080/api/v1/health](http://localhost:8080/api/v1/health)
-
-No `weights/` folder or SentinelHub credentials needed for this mode.
-
-### Option B: Full stack including inference server
-
-Requires `weights/` to be populated (see step 2) and SentinelHub credentials in `.env`.
+Requires `weights/` populated (step 1) and SentinelHub credentials in `.env`:
 
 ```bash
 docker compose --profile inference up --build
 ```
 
-This starts four containers: `backend`, `frontend`, `inference` (FastAPI), `inference-worker` (Celery), and `redis`.
-
-### Useful Docker commands
+This starts `backend`, `frontend`, `inference` (FastAPI), `inference-worker` (Celery) and `redis`.
 
 ```bash
 # Stop everything
 docker compose --profile inference down
 
-# View logs for a specific service
-docker compose logs -f backend
+# Follow logs for one service
 docker compose logs -f inference
 
-# Rebuild a single service after code change
+# Rebuild one service after a code change
 docker compose --profile inference up --build inference
 
-# Remove all containers and volumes (full reset)
+# Full reset (removes volumes)
 docker compose --profile inference down -v
 ```
 
----
+</details>
 
-## 6 — Run locally without Docker
+### Running locally without Docker
 
-### Backend (Go)
+<details>
+<summary><strong>Backend, frontend & inference server without containers</strong></summary>
 
+**Backend (Go)**
 ```bash
 cd backend
 go mod download
-go run ./cmd/server
+go run ./cmd/server          # → http://localhost:8080
 ```
 
-Runs on [http://localhost:8080](http://localhost:8080).
-
-### Frontend (React / Vite)
-
-In a second terminal:
-
+**Frontend (React / Vite)**
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev                  # → http://localhost:5173
 ```
 
-Runs on [http://localhost:5173](http://localhost:5173).
-
-### Inference server (Python / FastAPI)
-
+**Inference server (Python / FastAPI)**
 ```bash
-# Install dependencies (use a virtualenv)
 cd inference_server_project
-pip install -r requirements.txt
+pip install -r requirements.txt        # use a virtualenv
 
-# Start the API server
 uvicorn inference_server.api:app --host 0.0.0.0 --port 8000 --reload
-
-# In a third terminal — start the Celery worker
+# in another terminal — the Celery worker:
 celery -A inference_server.api:celery_app worker --loglevel=info --concurrency=1
 ```
 
-Redis must be running locally (`docker run -d -p 6379:6379 redis:7-alpine`) and `REDIS_URL=redis://localhost:6379/0` set in your environment.
+Redis must be running (`docker run -d -p 6379:6379 redis:7-alpine`) with
+`REDIS_URL=redis://localhost:6379/0` in your environment.
 
-### Road pipeline (standalone)
+</details>
 
-The ML pipeline can be run independently for testing without the full stack:
+---
+
+## The ML pipeline, standalone
+
+The `road_pipeline` package can run on its own, without the full stack:
 
 ```bash
-cd "proper fyp"
+cd "training files python"
 
-# Set env var BEFORE importing the package (config.py reads it at import time)
-set DRIVE_ROOT=C:\path\to\proper fyp   # Windows CMD
-# export DRIVE_ROOT=/path/to/proper-fyp  # Linux/macOS
+# Set the data root BEFORE importing (config.py reads it at import time)
+export DRIVE_ROOT=/path/to/data          # Linux / macOS
+# set DRIVE_ROOT=C:\path\to\data         # Windows CMD
 
 python -m road_pipeline --segmenter osm --classifier kmeans
 ```
 
-Outputs (GeoTIFF masks + QGIS-ready shapefiles) are written to `road_pipeline/output/`.
-
-For GPU-accelerated runs, use the **Google Colab script** at `notebooks/road_pipeline_colab.py` — mount your Drive at `/content/drive/MyDrive/fyp test/` and run all cells.
+Outputs (GeoTIFF masks + QGIS-ready shapefiles) are written to `road_pipeline/output/`. For
+GPU-accelerated runs, use the Colab script in `notebooks/` — mount your Drive and run all cells.
 
 ---
 
-## 7 — Deploy to a VPS or AWS EC2
+## Documentation
 
-Docker and a cloud VM are complementary: Docker packages the app; the VM is where you run it.
+Full documentation lives in [`docs/`](docs) ([index](docs/README.md)):
 
-### Provision a server
-
-| Provider | Recommended spec |
+| Topic | Start here |
 |---|---|
-| AWS EC2 | `t3.medium` (2 vCPU, 4 GB) for backend+frontend; `t3.large` (8 GB) for full inference stack |
-| DigitalOcean | 4 GB Droplet (basic) / 8 GB for inference |
-| Hetzner | CX21 (3.5 €/mo) is cost-effective for backend+frontend |
-
-If you want GPU inference, use an AWS `g4dn.xlarge` (NVIDIA T4) or equivalent and set `INFERENCE_DEVICE=cuda`.
-
-### Install Docker on the server
-
-```bash
-# Ubuntu / Debian
-curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER
-# log out and back in
-docker --version
-```
-
-### Deploy the application
-
-```bash
-# On the server — clone the repo
-git clone https://github.com/Hammadullah2/Roadlytics.git
-cd Roadlytics
-
-# Copy your .env (never commit the real one)
-# You can scp it from your machine:
-#   scp .env user@your-server-ip:~/Roadlytics/.env
-
-# Place model weights in weights/ (scp or download from your storage)
-
-# Start the full stack
-docker compose --profile inference up --build -d
-```
-
-The `-d` flag runs everything in the background. Check logs with:
-
-```bash
-docker compose --profile inference logs -f
-```
-
-### Point a domain at the server
-
-1. Buy a domain and add an **A record** pointing to your server's IP.
-2. Install Nginx as a reverse proxy:
-
-```bash
-sudo apt install nginx certbot python3-certbot-nginx -y
-```
-
-3. Create `/etc/nginx/sites-available/roadlytics`:
-
-```nginx
-server {
-    server_name yourdomain.com;
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location /ws/ {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:5173;
-        proxy_set_header Host $host;
-    }
-}
-```
-
-4. Enable the site and get an SSL certificate:
-
-```bash
-sudo ln -s /etc/nginx/sites-available/roadlytics /etc/nginx/sites-enabled/
-sudo certbot --nginx -d yourdomain.com
-sudo systemctl reload nginx
-```
-
-5. Update your `.env` for production:
-
-```env
-SERVER_ENV=production
-FRONTEND_URL=https://yourdomain.com
-NEXT_PUBLIC_API_URL=https://yourdomain.com/api/v1
-NEXT_PUBLIC_WS_URL=wss://yourdomain.com/ws
-```
-
-Rebuild the frontend container after changing `NEXT_PUBLIC_*` values:
-
-```bash
-docker compose up --build frontend -d
-```
-
-### Keep it running after reboots
-
-```bash
-# Enable Docker to start on boot
-sudo systemctl enable docker
-
-# Containers already have `restart: unless-stopped` in docker-compose.yml
-# so they auto-restart after a reboot automatically
-```
+| System architecture | [docs/architecture/system-overview.md](docs/architecture/system-overview.md) |
+| API reference | [docs/api/endpoints.md](docs/api/endpoints.md) |
+| ML pipeline | [docs/ml-pipeline/ML_PIPELINE_REFERENCE.md](docs/ml-pipeline/ML_PIPELINE_REFERENCE.md) |
+| Inference server | [docs/inference-server.md](docs/inference-server.md) |
+| First Docker run | [docs/deployment/first-run.md](docs/deployment/first-run.md) |
+| Production deployment | [docs/deployment/production.md](docs/deployment/production.md) |
 
 ---
 
-## 8 — Database schema migrations
+## Team
 
-Every time you pull new changes that include new SQL files in `database/schemas/`, run them in the Supabase SQL Editor in ascending numerical order.
+Built at the **School of Mathematics & Computer Science, IBA Karachi**.
 
----
-
-## Project structure
-
-```
-Roadlytics/
-├── backend/                  Go API (chi router, Supabase, WebSocket)
-├── frontend/                 React 18 + Vite 5 + TypeScript
-├── inference_server_project/ FastAPI + Celery inference server
-├── road_pipeline/            Python ML pipeline package
-│   ├── segmentation/         DeepLabV3 (deeplab) + OSM mask (osm)
-│   ├── classification/       EfficientNet (efficientnet) + K-Means (kmeans)
-│   └── postprocess/          Raster → vector → QGIS shapefiles
-├── database/schemas/         SQL migrations 001–007
-├── notebooks/                Google Colab training & inference scripts
-├── weights/                  Model weights (not in git — see step 2)
-├── data/                     OSM shapefiles + satellite TIFs (not in git)
-├── docs/                     Architecture diagrams and API reference
-├── docker-compose.yml
-├── .env.example
-└── README.md
-```
-
----
-
-## Contact
+| Role | Name |
+|---|---|
+| Developer | Ghulam Murtaza Tunio (27150) |
+| Developer | Hammadullah Muazam (27033) |
+| Developer | Isht Dev (27164) |
+| Supervisor | Ms. Tasbiha Fatima |
+| Co-supervisor | Mr. Abdul Wahab |
 
 For model weights or questions: **hammad23bh@gmail.com**
+
+---
+
+## Acknowledgements
+
+- [Sentinel-2](https://sentinel.esa.int/web/sentinel/missions/sentinel-2) imagery via
+  [SentinelHub](https://www.sentinel-hub.com/).
+- [OpenStreetMap](https://www.openstreetmap.org/) road data and map tiles.
+- [DeepLabV3](https://arxiv.org/abs/1706.05587) and
+  [EfficientNet](https://arxiv.org/abs/1905.11946) architectures.
+
+---
+
+## License
+
+This project was developed as an academic Final Year Project. No formal open-source license has been
+set yet — please contact the team before reusing or redistributing the code.
